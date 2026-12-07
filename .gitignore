@@ -1,0 +1,34 @@
+# Build outputs
+build/
+app/build/
+out/
+*.apk
+*.ap_
+*.bar
+*.dex
+*.class
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Gradle / Android Studio
+.gradle/
+.idea/
+*.iml
+local.properties
+captures/
+
+# Keystores and signing secrets (never commit signing keys)
+*.keystore
+*.jks
+*.p12
+*.pk8
+*.pem
+keystore.properties
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*~
+*.swp

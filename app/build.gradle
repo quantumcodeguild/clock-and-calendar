@@ -1,0 +1,33 @@
+apply plugin: "com.android.application"
+
+android {
+    namespace "com.quantumcodeguild.clockcalendar"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.quantumcodeguild.clockcalendar"
+        minSdk 10
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    flavorDimensions "target"
+    productFlavors {
+        playbook {
+            dimension "target"
+            targetSdk 10
+            versionNameSuffix "-playbook"
+        }
+        modern {
+            dimension "target"
+            targetSdk 34
+            versionNameSuffix "-modern"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

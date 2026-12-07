@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Clock &amp; Calendar</string>
+    <string name="settings_title">Clock &amp; Calendar Settings</string>
+    <string name="menu_settings">Settings</string>
+    <string name="section_display">DISPLAY OPTIONS</string>
+    <string name="section_timezones">WORLD TIME ZONES</string>
+    <string name="pref_main_24h">Main clock: 24-hour format</string>
+    <string name="pref_world_24h">World clocks: 24-hour format</string>
+    <string name="pref_show_seconds">Show seconds</string>
+    <string name="pref_monday_first">Start calendar week on Monday</string>
+    <string name="pref_burn_in_shift">Subtle pixel shift (OLED burn-in protection)</string>
+    <string name="pref_show_zone_abbrev">Show zone code (e.g. PST, IST)</string>
+    <string name="btn_done">Done</string>
+    <string name="btn_add_timezone">Add Time Zone</string>
+    <string name="btn_reset_defaults">Reset Defaults</string>
+    <string name="btn_edit">Edit</string>
+    <string name="msg_no_timezones">No world time zones configured.</string>
+    <string name="msg_max_timezones">Maximum of %1$d time zones reached.</string>
+    <string name="dialog_select_timezone">Select Time Zone</string>
+    <string name="dialog_configure_timezone">Configure Time Zone</string>
+    <string name="dialog_edit_timezone">Edit Time Zone</string>
+    <string name="hint_search_timezone">Search (e.g. Tokyo, London, UTC)</string>
+    <string name="hint_zone_label">Display label (e.g. LA, TOKYO)</string>
+</resources>
