@@ -9,6 +9,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -18,15 +20,21 @@ import android.view.WindowManager;
 
 /**
  * Fullscreen always-on desk clock and calendar activity.
- * Requires zero user intervention once launched and uses native FLAG_KEEP_SCREEN_ON.
+ * Requires zero user intervention once launched and keeps the display awake
+ * with both FLAG_KEEP_SCREEN_ON and a screen wake lock for the PlayBook runtime.
  */
 public final class MainActivity extends Activity implements DashboardView.OnSettingsClickListener {
 
     private static final int MENU_SETTINGS = 1;
+    private static final String WAKE_LOCK_TAG = "ClockCalendar:screen";
+    private static final int SCREEN_OFF_TIMEOUT_NEVER = Integer.MAX_VALUE;
 
     private DashboardView dashboardView;
     private SettingsStore settingsStore;
     private SettingsStore.Config currentConfig;
+    private PowerManager.WakeLock screenWakeLock;
+    private int previousScreenOffTimeout = -1;
+    private boolean screenOffTimeoutApplied = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean running = false;
     private boolean receiverRegistered = false;
@@ -59,9 +67,7 @@ public final class MainActivity extends Activity implements DashboardView.OnSett
         super.onCreate(savedInstanceState);
 
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().addFlags(
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                        | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         settingsStore = new SettingsStore(this);
         dashboardView = new DashboardView(this);
@@ -78,6 +84,7 @@ public final class MainActivity extends Activity implements DashboardView.OnSett
 
         currentConfig = settingsStore.load();
         dashboardView.applyConfig(currentConfig);
+        applyKeepScreenOn(currentConfig.keepScreenOn);
 
         running = true;
         registerTimeReceiver();
@@ -92,6 +99,8 @@ public final class MainActivity extends Activity implements DashboardView.OnSett
         running = false;
         handler.removeCallbacks(tickRunnable);
         unregisterTimeReceiver();
+        releaseScreenWakeLock();
+        restoreSystemScreenOffTimeout();
         super.onPause();
     }
 
@@ -172,6 +181,99 @@ public final class MainActivity extends Activity implements DashboardView.OnSett
             // Receiver was already unregistered by the system.
         }
         receiverRegistered = false;
+    }
+
+    private void applyKeepScreenOn(boolean keepScreenOn) {
+        if (keepScreenOn) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (dashboardView != null) {
+                dashboardView.setKeepScreenOn(true);
+            }
+            acquireScreenWakeLock();
+            applySystemScreenOffTimeout();
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (dashboardView != null) {
+                dashboardView.setKeepScreenOn(false);
+            }
+            releaseScreenWakeLock();
+            restoreSystemScreenOffTimeout();
+        }
+    }
+
+    private void acquireScreenWakeLock() {
+        if (screenWakeLock == null) {
+            PowerManager powerManager =
+                    (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (powerManager == null) {
+                return;
+            }
+            screenWakeLock = powerManager.newWakeLock(
+                    PowerManager.FULL_WAKE_LOCK, WAKE_LOCK_TAG);
+            screenWakeLock.setReferenceCounted(false);
+        }
+        if (!screenWakeLock.isHeld()) {
+            try {
+                screenWakeLock.acquire();
+            } catch (RuntimeException ignored) {
+                // Some runtimes reject legacy wake locks; the window flag still applies.
+                screenWakeLock = null;
+            }
+        }
+    }
+
+    private void releaseScreenWakeLock() {
+        if (screenWakeLock != null && screenWakeLock.isHeld()) {
+            try {
+                screenWakeLock.release();
+            } catch (RuntimeException ignored) {
+                // Already released by the system.
+            }
+        }
+    }
+
+    /**
+     * Best-effort fallback for the PlayBook's Gingerbread runtime, where the
+     * QNX display timer is not covered by Android window flags or wake locks.
+     * Only applied on API 10; modern devices keep their own timeout setting.
+     */
+    private void applySystemScreenOffTimeout() {
+        if (Build.VERSION.SDK_INT > 10) {
+            return;
+        }
+        try {
+            if (!screenOffTimeoutApplied) {
+                previousScreenOffTimeout = Settings.System.getInt(
+                        getContentResolver(),
+                        Settings.System.SCREEN_OFF_TIMEOUT,
+                        -1);
+            }
+            Settings.System.putInt(
+                    getContentResolver(),
+                    Settings.System.SCREEN_OFF_TIMEOUT,
+                    SCREEN_OFF_TIMEOUT_NEVER);
+            screenOffTimeoutApplied = true;
+        } catch (RuntimeException ignored) {
+            // WRITE_SETTINGS may be unavailable; the window flag still applies.
+        }
+    }
+
+    private void restoreSystemScreenOffTimeout() {
+        if (!screenOffTimeoutApplied) {
+            return;
+        }
+        try {
+            if (previousScreenOffTimeout >= 0) {
+                Settings.System.putInt(
+                        getContentResolver(),
+                        Settings.System.SCREEN_OFF_TIMEOUT,
+                        previousScreenOffTimeout);
+            }
+            screenOffTimeoutApplied = false;
+            previousScreenOffTimeout = -1;
+        } catch (RuntimeException ignored) {
+            // Keep the saved value so a later pause/resume can retry.
+        }
     }
 
     private void applyImmersiveModeIfSupported() {

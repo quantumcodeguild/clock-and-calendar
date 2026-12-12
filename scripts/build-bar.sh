@@ -17,6 +17,7 @@ BB_TOOLS_DIR="${BB_TOOLS_DIR:-}"
 PACKAGE_AUTHOR="${BB_PACKAGE_AUTHOR:-Quantum Code Guild}"
 
 APK_PATH="${DEFAULT_APK}"
+UNSIGNED_APK="${OUT_DIR}/clock-and-calendar-playbook-unsigned.apk"
 BUILD_APK=0
 
 usage() {
@@ -31,6 +32,7 @@ does not sign.
 
 Options:
   --apk <file>   Convert a specific APK (default: build/outputs/clock-and-calendar-playbook.apk)
+  --unsigned     Convert build/outputs/clock-and-calendar-playbook-unsigned.apk
   --build        Build the PlayBook APK first via scripts/build-apk.sh
   -h, --help     Show this help
 
@@ -65,6 +67,10 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || die "--apk requires a file path"
             APK_PATH="$2"
             shift 2
+            ;;
+        --unsigned)
+            APK_PATH="${UNSIGNED_APK}"
+            shift
             ;;
         --build)
             BUILD_APK=1
@@ -162,22 +168,65 @@ fi
 # --- Build/validate the APK. -------------------------------------------------
 if [[ "${BUILD_APK}" -eq 1 || ! -f "${APK_PATH}" ]]; then
     log "Building PlayBook APK"
-    "${ROOT_DIR}/scripts/build-apk.sh" playbook
+    if [[ "${APK_PATH}" == *-unsigned.apk ]]; then
+        "${ROOT_DIR}/scripts/build-apk.sh" playbook --unsigned
+    else
+        "${ROOT_DIR}/scripts/build-apk.sh" playbook
+    fi
 fi
 [[ -f "${APK_PATH}" ]] || die "APK not found: ${APK_PATH}"
 
 BAR_BASENAME="$(basename "${APK_PATH}" .apk).bar"
 
-# apk2bar expects the APK to use the old v1 JAR signature only.
-if command -v unzip >/dev/null 2>&1; then
-    if ! unzip -l "${APK_PATH}" | grep -q 'META-INF/.*\.SF'; then
-        warn "${APK_PATH} does not look like it has a v1 JAR signature; apk2bar may reject it."
-    fi
-fi
-
 # --- Convert APK -> unsigned BAR. --------------------------------------------
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}"
+
+# apk2bar requires the source APK to carry a v1 JAR signature. If the caller
+# passed an unsigned APK, sign a temporary copy for conversion only. The BAR
+# that apk2bar writes is still unsigned.
+apk_has_v1_signature() {
+    command -v unzip >/dev/null 2>&1 || return 1
+    unzip -l "$1" 2>/dev/null | grep -q 'META-INF/.*\.SF'
+}
+
+if ! apk_has_v1_signature "${APK_PATH}"; then
+    log "Input APK is unsigned; signing a temporary copy for apk2bar (BAR output remains unsigned)"
+    BUILD_TOOLS_DIR="$(dirname "${AAPT}")"
+    APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+    [[ -x "${APKSIGNER}" ]] || die "apksigner not found next to aapt (${BUILD_TOOLS_DIR})."
+
+    KEYSTORE_PATH="${KEYSTORE_PATH:-${ROOT_DIR}/build/debug.keystore}"
+    KEYSTORE_PASS="${KEYSTORE_PASS:-android}"
+    KEY_ALIAS="${KEY_ALIAS:-androiddebugkey}"
+    KEY_PASS="${KEY_PASS:-android}"
+    if [[ ! -f "${KEYSTORE_PATH}" ]]; then
+        mkdir -p "$(dirname "${KEYSTORE_PATH}")"
+        keytool -genkeypair -v \
+            -keystore "${KEYSTORE_PATH}" \
+            -storepass "${KEYSTORE_PASS}" \
+            -alias "${KEY_ALIAS}" \
+            -keypass "${KEY_PASS}" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=ClockAndCalendar,O=OpenSource,C=US" >/dev/null 2>&1
+    fi
+
+    SIGNED_APK="${WORK_DIR}/signed/$(basename "${APK_PATH}")"
+    mkdir -p "$(dirname "${SIGNED_APK}")"
+    "${APKSIGNER}" sign \
+        --ks "${KEYSTORE_PATH}" \
+        --ks-pass "pass:${KEYSTORE_PASS}" \
+        --ks-key-alias "${KEY_ALIAS}" \
+        --key-pass "pass:${KEY_PASS}" \
+        --v1-signing-enabled true \
+        --v2-signing-enabled false \
+        --v3-signing-enabled false \
+        --out "${SIGNED_APK}" \
+        "${APK_PATH}"
+    APK_PATH="${SIGNED_APK}"
+fi
 
 APK2BAR_ARGS=("${APK_PATH}" "${SDK_SHIM}" -t "${WORK_DIR}" -a "${PACKAGE_AUTHOR}")
 

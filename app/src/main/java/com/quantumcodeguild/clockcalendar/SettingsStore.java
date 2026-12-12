@@ -24,6 +24,7 @@ public final class SettingsStore {
     private static final String KEY_SHOW_SECONDS = "show_seconds";
     private static final String KEY_MONDAY_FIRST = "monday_first";
     private static final String KEY_BURN_IN_SHIFT = "burn_in_shift";
+    private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
     private static final String KEY_TIME_ZONES = "time_zones_json";
 
     private static final String JSON_ID = "id";
@@ -36,6 +37,7 @@ public final class SettingsStore {
         public final boolean showSeconds;
         public final boolean weekStartsOnMonday;
         public final boolean burnInShift;
+        public final boolean keepScreenOn;
         public final List<TimeZoneEntry> timeZones;
 
         public Config(
@@ -44,12 +46,14 @@ public final class SettingsStore {
                 boolean showSeconds,
                 boolean weekStartsOnMonday,
                 boolean burnInShift,
+                boolean keepScreenOn,
                 List<TimeZoneEntry> timeZones) {
             this.main24Hour = main24Hour;
             this.world24Hour = world24Hour;
             this.showSeconds = showSeconds;
             this.weekStartsOnMonday = weekStartsOnMonday;
             this.burnInShift = burnInShift;
+            this.keepScreenOn = keepScreenOn;
             this.timeZones = Collections.unmodifiableList(new ArrayList<TimeZoneEntry>(timeZones));
         }
     }
@@ -67,8 +71,16 @@ public final class SettingsStore {
         boolean showSeconds = prefs.getBoolean(KEY_SHOW_SECONDS, true);
         boolean mondayFirst = prefs.getBoolean(KEY_MONDAY_FIRST, false);
         boolean burnInShift = prefs.getBoolean(KEY_BURN_IN_SHIFT, false);
+        boolean keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true);
         List<TimeZoneEntry> zones = loadTimeZones();
-        return new Config(main24h, world24h, showSeconds, mondayFirst, burnInShift, zones);
+        return new Config(
+                main24h,
+                world24h,
+                showSeconds,
+                mondayFirst,
+                burnInShift,
+                keepScreenOn,
+                zones);
     }
 
     public void save(Config config) {
@@ -78,6 +90,7 @@ public final class SettingsStore {
         editor.putBoolean(KEY_SHOW_SECONDS, config.showSeconds);
         editor.putBoolean(KEY_MONDAY_FIRST, config.weekStartsOnMonday);
         editor.putBoolean(KEY_BURN_IN_SHIFT, config.burnInShift);
+        editor.putBoolean(KEY_KEEP_SCREEN_ON, config.keepScreenOn);
         editor.putString(KEY_TIME_ZONES, serializeTimeZones(config.timeZones));
         editor.commit();
     }
