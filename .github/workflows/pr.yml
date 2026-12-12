@@ -1,0 +1,139 @@
+name: PR Build & SemVer Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  semver-check:
+    name: SemVer & PR Label Check
+    if: github.event.action != 'edited' || github.event.changes.title != null
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      needs_build: ${{ steps.changes.outputs.needs_build }}
+      test_version: ${{ steps.tempver.outputs.test_version }}
+      test_version_code: ${{ steps.tempver.outputs.test_version_code }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref || '' }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Validate SemVer label, PR title, and compute next version
+        id: semver
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch origin "$BASE_REF" || true
+          python3 .github/scripts/check_semver.py \
+            --mode pr \
+            --base-ref "$BASE_REF" \
+            --pr-title "$PR_TITLE" \
+            --pr-labels "$PR_LABELS" \
+            --pr-number "$PR_NUMBER" \
+            --github-output
+
+      - name: Compute temporary PR build version
+        id: tempver
+        env:
+          TARGET_VERSION: ${{ steps.semver.outputs.target_version }}
+          TARGET_VERSION_CODE: ${{ steps.semver.outputs.target_version_code }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          SHORT_SHA="${HEAD_SHA:0:7}"
+          VERSION="${TARGET_VERSION}-pr.${SHORT_SHA}"
+          echo "test_version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "test_version_code=${TARGET_VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "PR test version: ${VERSION} (${TARGET_VERSION_CODE})"
+
+      - name: Detect if an Android build is required
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          NEEDS_BUILD="false"
+          if ! git rev-parse --verify "origin/$BASE_REF" >/dev/null 2>&1; then
+            NEEDS_BUILD="true"
+          elif CHANGED_FILES="$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null || git diff --name-only "origin/${BASE_REF}" HEAD)"; then
+            echo "Changed files:"
+            echo "${CHANGED_FILES:-<none>}"
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                app/*|scripts/*|gradle.properties|build.gradle|settings.gradle|.github/*)
+                  NEEDS_BUILD="true"
+                  break
+                  ;;
+              esac
+            done <<< "$CHANGED_FILES"
+          else
+            NEEDS_BUILD="true"
+          fi
+          echo "needs_build=${NEEDS_BUILD}" >> "$GITHUB_OUTPUT"
+          echo "Android build required: ${NEEDS_BUILD}"
+
+  test-build:
+    name: Unit Tests, Unsigned APKs & BAR
+    needs: semver-check
+    if: ${{ needs.semver-check.outputs.needs_build == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref || '' }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android SDK 34
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Run unit tests and build unsigned APKs
+        env:
+          APP_VERSION_OVERRIDE: ${{ needs.semver-check.outputs.test_version }}
+          APP_VERSION_CODE_OVERRIDE: ${{ needs.semver-check.outputs.test_version_code }}
+        run: |
+          ./scripts/run-tests.sh
+          ./scripts/build-apk.sh all --unsigned
+
+      - name: Build unsigned PlayBook BAR
+        run: ./scripts/build-bar.sh --unsigned
+
+      - name: Upload test APKs and BAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: clock-and-calendar-pr-${{ github.event.pull_request.number }}-${{ needs.semver-check.outputs.test_version }}
+          retention-days: 14
+          path: |
+            build/outputs/clock-and-calendar-playbook-unsigned.apk
+            build/outputs/clock-and-calendar-modern-unsigned.apk
+            build/outputs/clock-and-calendar-playbook-unsigned.bar
