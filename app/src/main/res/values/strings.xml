@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Clock &amp; Calendar</string>
     <string name="settings_title">Clock &amp; Calendar Settings</string>
+    <string name="version_label">Version %1$s (build %2$d)</string>
     <string name="menu_settings">Settings</string>
     <string name="section_display">DISPLAY OPTIONS</string>
     <string name="section_timezones">WORLD TIME ZONES</string>
@@ -10,6 +11,8 @@
     <string name="pref_show_seconds">Show seconds</string>
     <string name="pref_monday_first">Start calendar week on Monday</string>
     <string name="pref_burn_in_shift">Subtle pixel shift (OLED burn-in protection)</string>
+    <string name="pref_keep_screen_on">Keep screen on (disable display timeout)</string>
+    <string name="hint_keep_screen_on">Recommended for desk-clock use. Applies when you return to the clock.</string>
     <string name="pref_show_zone_abbrev">Show zone code (e.g. PST, IST)</string>
     <string name="btn_done">Done</string>
     <string name="btn_add_timezone">Add Time Zone</string>

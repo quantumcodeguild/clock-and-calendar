@@ -76,6 +76,23 @@ may show a password prompt that must be accepted.
 DDPB and PlayBook App Manager can also install unsigned BARs on a rooted tablet.
 They are GUI alternatives to `root-playbook.sh install`.
 
+### Keeping the PlayBook screen awake
+
+The app requests a wake lock and extends the Android screen-off timeout, but the
+PlayBook's backlight and standby timers are controlled by QNX, outside the
+Android runtime. After the tablet is rooted and SSH works, run the companion
+helper once per boot:
+
+```bash
+../playbook-root/scripts/root-playbook.sh keep-awake
+```
+
+It disables automatic dimming and raises the battery/charger backlight and
+standby timeouts to the maximum accepted by `power_brain`. Undo it with
+`restore-display`. See the
+[`playbook-root` README](https://github.com/quantumcodeguild/playbook-root#keeping-the-screen-awake)
+for details and the tethered-root caveat.
+
 ## Opening the app
 
 Once launched, the app runs hands-free. To reach Settings, tap the gear icon in

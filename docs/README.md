@@ -8,6 +8,7 @@ toolchain.
 | --- | --- |
 | [Building](building.md) | Unit tests, APK builds, and the PlayBook BAR |
 | [Installing the app](installing.md) | Install on a rooted PlayBook or modern Android |
+| [Releasing](releasing.md) | GitHub Actions releases, versioning, and signing secrets |
 
 PlayBook rooting and unsigned-BAR installation live in the companion
 [`playbook-root`](https://github.com/quantumcodeguild/playbook-root) repository.
@@ -22,8 +23,8 @@ PlayBook rooting and unsigned-BAR installation live in the companion
 | Script | Purpose |
 | --- | --- |
 | `scripts/run-tests.sh` | Pure-Java unit tests (no Android SDK required) |
-| `scripts/build-apk.sh` | Build the PlayBook and modern APKs |
-| `scripts/build-bar.sh` | Convert the PlayBook APK into an unsigned BAR |
+| `scripts/build-apk.sh` | Build signed, unsigned, or both PlayBook and modern APKs |
+| `scripts/build-bar.sh` | Convert the PlayBook APK into an unsigned BAR (signed or unsigned source APK) |
 | `scripts/deploy-bar.sh` | Install a BAR over USB or Wi-Fi (default `169.254.0.1`), falling back to `appInstaller.cgi` when `blackberry-deploy` fails |
 
 ## Typical paths

@@ -3,6 +3,8 @@ package com.quantumcodeguild.clockcalendar;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -52,6 +54,7 @@ public final class SettingsActivity extends Activity {
     private boolean showSeconds;
     private boolean weekStartsOnMonday;
     private boolean burnInShift;
+    private boolean keepScreenOn;
     private final List<TimeZoneEntry> timeZones = new ArrayList<TimeZoneEntry>();
 
     private CheckBox cbMain24h;
@@ -59,6 +62,7 @@ public final class SettingsActivity extends Activity {
     private CheckBox cbShowSeconds;
     private CheckBox cbMondayFirst;
     private CheckBox cbBurnInShift;
+    private CheckBox cbKeepScreenOn;
     private LinearLayout zoneListContainer;
 
     private final Calendar scratchCal = new GregorianCalendar();
@@ -87,6 +91,7 @@ public final class SettingsActivity extends Activity {
         showSeconds = cfg.showSeconds;
         weekStartsOnMonday = cfg.weekStartsOnMonday;
         burnInShift = cfg.burnInShift;
+        keepScreenOn = cfg.keepScreenOn;
         timeZones.clear();
         timeZones.addAll(cfg.timeZones);
     }
@@ -98,6 +103,7 @@ public final class SettingsActivity extends Activity {
                 showSeconds,
                 weekStartsOnMonday,
                 burnInShift,
+                keepScreenOn,
                 timeZones));
     }
 
@@ -120,6 +126,7 @@ public final class SettingsActivity extends Activity {
         title.setTextColor(COLOR_TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         header.addView(title, titleLp);
@@ -189,6 +196,24 @@ public final class SettingsActivity extends Activity {
                 });
         root.addView(cbBurnInShift);
 
+        cbKeepScreenOn = createOptionCheckBox(
+                getString(R.string.pref_keep_screen_on), keepScreenOn,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        keepScreenOn = isChecked;
+                        persistSettings();
+                    }
+                });
+        root.addView(cbKeepScreenOn);
+
+        TextView keepScreenHint = new TextView(this);
+        keepScreenHint.setText(R.string.hint_keep_screen_on);
+        keepScreenHint.setTextColor(COLOR_MUTED);
+        keepScreenHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        keepScreenHint.setPadding(dp(32), 0, 0, dp(4));
+        root.addView(keepScreenHint);
+
         // World Time Zones section
         root.addView(createSectionHeader(getString(R.string.section_timezones)));
 
@@ -232,6 +257,14 @@ public final class SettingsActivity extends Activity {
         zoneListContainer.setOrientation(LinearLayout.VERTICAL);
         root.addView(zoneListContainer);
 
+        TextView versionFooter = new TextView(this);
+        versionFooter.setText(buildVersionText());
+        versionFooter.setTextColor(COLOR_MUTED);
+        versionFooter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        versionFooter.setGravity(Gravity.CENTER_HORIZONTAL);
+        versionFooter.setPadding(0, dp(24), 0, dp(8));
+        root.addView(versionFooter);
+
         scroll.addView(root);
         return scroll;
     }
@@ -269,6 +302,21 @@ public final class SettingsActivity extends Activity {
         btn.setMinimumHeight(dp(42));
         btn.setOnClickListener(listener);
         return btn;
+    }
+
+    private String buildVersionText() {
+        String versionName = "?";
+        int versionCode = 0;
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (info.versionName != null && info.versionName.length() > 0) {
+                versionName = info.versionName;
+            }
+            versionCode = info.versionCode;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // Fall back to the placeholder version label below.
+        }
+        return getString(R.string.version_label, versionName, versionCode);
     }
 
     private void refreshZoneList() {

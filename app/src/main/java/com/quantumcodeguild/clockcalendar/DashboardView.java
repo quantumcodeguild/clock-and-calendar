@@ -87,11 +87,10 @@ public final class DashboardView extends View {
     public DashboardView(Context context) {
         super(context);
         this.density = context.getResources().getDisplayMetrics().density;
-        setKeepScreenOn(true);
         setFocusable(true);
         initPaints();
         this.config = new SettingsStore.Config(
-                false, true, true, false, false, TimeZoneEntry.createDefaults());
+                false, true, true, false, false, true, TimeZoneEntry.createDefaults());
         updateNow(System.currentTimeMillis());
     }
 
